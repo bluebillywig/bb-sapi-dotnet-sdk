@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using BlueBillywig.Sapi.Contracts;
 using BlueBillywig.Sapi.Types;
 using BlueBillywig.Sapi.Util;
@@ -29,9 +31,19 @@ public sealed class Playlist : Entity, IListable, IGettable, ICreatable<Playlist
     public Task<SapiResponse> CreateAsync(PlaylistProps props, CancellationToken cancellationToken = default)
         => Sdk.SendRequestAsync("PUT", Path, new RequestOptions { Json = props }, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Updates a playlist. SAPI does not keep every field that is left out: send <c>status</c>,
+    /// <c>cat</c> and, for a static playlist, <c>listtype</c> and <c>items</c> with every update
+    /// (see the README). The id is also sent in the body, over an <c>id</c> in the properties;
+    /// <paramref name="props" /> itself is not changed.
+    /// </summary>
     public Task<SapiResponse> UpdateAsync(string id, PlaylistProps props, CancellationToken cancellationToken = default)
-        => Sdk.SendRequestAsync("PUT", $"{Path}/{Uri.EscapeDataString(id)}", new RequestOptions { Json = props }, cancellationToken);
+    {
+        // SAPI creates a new playlist when the body has no id, whatever the URL says.
+        var body = JsonSerializer.SerializeToNode(props, SapiJson.Options) as JsonObject ?? new JsonObject();
+        body["id"] = id;
+        return Sdk.SendRequestAsync("PUT", $"{Path}/{Uri.EscapeDataString(id)}", new RequestOptions { Json = body }, cancellationToken);
+    }
 
     /// <inheritdoc cref="UpdateAsync(string, PlaylistProps, CancellationToken)" />
     public Task<SapiResponse> UpdateAsync(long id, PlaylistProps props, CancellationToken cancellationToken = default)
