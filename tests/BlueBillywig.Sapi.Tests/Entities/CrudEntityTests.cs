@@ -113,6 +113,26 @@ public class PlaylistTests
     }
 
     [Fact]
+    public async Task UpdateSendsALowercaseIdNextToKeysThatDifferInCase()
+    {
+        var (sdk, h) = Create(Ok());
+        await sdk.Playlist.UpdateAsync(1, new PlaylistProps
+        {
+            Title = "First",
+            AdditionalProperties = new() { ["Id"] = "999", ["title"] = "Last", ["Cat"] = "a", ["cat"] = "b" },
+        });
+        Assert.Equal("{\"title\":\"Last\",\"Id\":\"999\",\"Cat\":\"a\",\"cat\":\"b\",\"id\":\"1\"}", h.Calls[0].BodyText);
+    }
+
+    [Fact]
+    public async Task UpdateWithoutPropsSendsTheId()
+    {
+        var (sdk, h) = Create(Ok());
+        await sdk.Playlist.UpdateAsync(1, null!);
+        Assert.Equal("{\"id\":\"1\"}", h.Calls[0].BodyText);
+    }
+
+    [Fact]
     public async Task MediaClipListAlias()
     {
         var (sdk, h) = Create(Ok());
