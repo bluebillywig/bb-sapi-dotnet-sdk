@@ -133,9 +133,29 @@ indexed `fq[0]` parameters, the only form SAPI reads.
 var response = await sdk.Playlist.ListAsync();
 var response = await sdk.Playlist.GetAsync(1);
 var response = await sdk.Playlist.CreateAsync(new PlaylistProps { Title = "My Playlist" });
-var response = await sdk.Playlist.UpdateAsync(1, new PlaylistProps { Title = "Updated" });
+var response = await sdk.Playlist.UpdateAsync(1, new PlaylistProps
+{
+    Title = "Updated",
+    Status = "published", // see the warning below
+    AdditionalProperties = new()
+    {
+        ["listtype"] = "static",
+        ["items"] = new[] { new { id = "123", type = "MediaClip" } },
+        ["cat"] = new[] { "news" },
+    },
+});
 var response = await sdk.Playlist.DeleteAsync(1);
 ```
+
+**Warning:** SAPI does not keep every field that an update leaves out. Send these with every update:
+
+- Playlists: `listtype` (`static`) and `items`, together. When one of the two is missing, a static
+  playlist loses all its items. The `items` of a `GetAsync` leave out projects, so add those yourself.
+- Playlists: `cat` (a list of tag names). Without it the playlist loses its tags.
+- Playlists and channels: `status`. Without it a published playlist or channel becomes a draft.
+
+`Playlist.UpdateAsync` always sends the id in the body too (an `id` in the properties is replaced), because SAPI
+creates a new playlist when the body has none.
 
 ## File Uploads
 
