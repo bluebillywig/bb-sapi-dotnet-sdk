@@ -85,8 +85,51 @@ public class PlaylistTests
         Assert.Equal("PUT", h.Calls[1].Method);
         Assert.Equal("{\"title\":\"My Playlist\"}", h.Calls[1].BodyText);
         Assert.Equal("https://my-publication.bbvms.com/sapi/playlist/1", h.Calls[2].Url);
-        Assert.Equal("{\"title\":\"My Updated Playlist\"}", h.Calls[2].BodyText);
+        Assert.Equal("{\"title\":\"My Updated Playlist\",\"id\":\"1\"}", h.Calls[2].BodyText);
         Assert.Equal("DELETE", h.Calls[3].Method);
+    }
+
+    [Fact]
+    public async Task UpdateSendsTheIdArgumentOverAnIdInTheProps()
+    {
+        var (sdk, h) = Create(Ok());
+        var props = new PlaylistProps
+        {
+            Title = "Copied é",
+            AdditionalProperties = new() { ["id"] = "999", ["items"] = new[] { new { id = "5", type = "MediaClip" } }, ["cat"] = new[] { "news" } },
+        };
+        var before = System.Text.Json.JsonSerializer.Serialize(props);
+
+        await sdk.MediaClipList.UpdateAsync("1", props);
+
+        Assert.Equal("https://my-publication.bbvms.com/sapi/playlist/1", h.Calls[0].Url);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(h.Calls[0].BodyText!)!.AsObject();
+        Assert.Equal("1", (string?)body["id"]);
+        Assert.Equal("[{\"id\":\"5\",\"type\":\"MediaClip\"}]", body["items"]!.ToJsonString());
+        Assert.Equal("[\"news\"]", body["cat"]!.ToJsonString());
+        Assert.Contains("\"title\":\"Copied é\"", h.Calls[0].BodyText);
+        Assert.Equal(4, body.Count);
+        Assert.Equal(before, System.Text.Json.JsonSerializer.Serialize(props));
+    }
+
+    [Fact]
+    public async Task UpdateSendsALowercaseIdNextToKeysThatDifferInCase()
+    {
+        var (sdk, h) = Create(Ok());
+        await sdk.Playlist.UpdateAsync(1, new PlaylistProps
+        {
+            Title = "First",
+            AdditionalProperties = new() { ["Id"] = "999", ["title"] = "Last", ["Cat"] = "a", ["cat"] = "b" },
+        });
+        Assert.Equal("{\"title\":\"Last\",\"Id\":\"999\",\"Cat\":\"a\",\"cat\":\"b\",\"id\":\"1\"}", h.Calls[0].BodyText);
+    }
+
+    [Fact]
+    public async Task UpdateWithoutPropsSendsTheId()
+    {
+        var (sdk, h) = Create(Ok());
+        await sdk.Playlist.UpdateAsync(1, null!);
+        Assert.Equal("{\"id\":\"1\"}", h.Calls[0].BodyText);
     }
 
     [Fact]

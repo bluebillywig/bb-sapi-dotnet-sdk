@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using BlueBillywig.Sapi.Contracts;
 using BlueBillywig.Sapi.Types;
 using BlueBillywig.Sapi.Util;
@@ -29,9 +31,28 @@ public sealed class Playlist : Entity, IListable, IGettable, ICreatable<Playlist
     public Task<SapiResponse> CreateAsync(PlaylistProps props, CancellationToken cancellationToken = default)
         => Sdk.SendRequestAsync("PUT", Path, new RequestOptions { Json = props }, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Updates a playlist. SAPI does not keep every field that is left out: send at least
+    /// <c>listtype</c>, <c>status</c>, <c>cat</c> and the contents (<c>items</c> or the query) with
+    /// every update (see the README). The id is also sent in the body, over an <c>id</c> in the properties;
+    /// <paramref name="props" /> itself is not changed.
+    /// </summary>
     public Task<SapiResponse> UpdateAsync(string id, PlaylistProps props, CancellationToken cancellationToken = default)
-        => Sdk.SendRequestAsync("PUT", $"{Path}/{Uri.EscapeDataString(id)}", new RequestOptions { Json = props }, cancellationToken);
+    {
+        // SAPI creates a new playlist when the body has no id, whatever the URL says.
+        // Copied into a case-sensitive object: SerializeToNode would follow the case-insensitive
+        // options, keep the spelling of an "Id" key and refuse keys that differ only in case.
+        var body = new JsonObject();
+        if (props is not null)
+        {
+            foreach (var property in JsonSerializer.SerializeToElement(props, SapiJson.Options).EnumerateObject())
+            {
+                body[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            }
+        }
+        body["id"] = id;
+        return Sdk.SendRequestAsync("PUT", $"{Path}/{Uri.EscapeDataString(id)}", new RequestOptions { Json = body }, cancellationToken);
+    }
 
     /// <inheritdoc cref="UpdateAsync(string, PlaylistProps, CancellationToken)" />
     public Task<SapiResponse> UpdateAsync(long id, PlaylistProps props, CancellationToken cancellationToken = default)
